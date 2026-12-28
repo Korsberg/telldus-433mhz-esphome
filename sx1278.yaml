@@ -1,3 +1,4 @@
+# SX1278 – stabilitetskandidat 2026-12-26
 # Board: Generic ESP32 Board (Generic)
 # Definition: definitions/boards/generic-esp32/manifest.yaml
 
@@ -14,26 +15,41 @@ esp32:
     type: esp-idf
 
 logger:
+  level: INFO
 
 api:
   encryption:
     key: !secret sx1278_api_key
+  on_client_connected:
+    - logger.log:
+        level: INFO
+        tag: sx1278_api
+        format: "API ansluten: %s (%s)"
+        args: ['client_info.c_str()', 'client_address.c_str()']
+  on_client_disconnected:
+    - logger.log:
+        level: INFO
+        tag: sx1278_api
+        format: "API frånkopplad: %s (%s)"
+        args: ['client_info.c_str()', 'client_address.c_str()']
 
 ota:
   - platform: esphome
+    encryption: {}
 
 wifi:
   ssid: !secret wifi_ssid
   password: !secret wifi_password
   ap:
-    ssid: "SX1278 fallback"
+    ssid: sx1278 Fallback Hotspot
     password: !secret sx1278_fallback_password
 
 captive_portal:
 
 packages:
-  telldus_ft007th: !include sx1278-4-givare-sx-diagnostik.yaml
-  telldus_rf_diagnostik: !include rf_diagnostik.yaml
+  telldus_ft007th: !include sx1278/sx1278-4-givare-sx-diagnostik.yaml
+  telldus_rf_diagnostik: !include sx1278/rf_diagnostik.yaml
+  sx1278_rf_tx_watchdog: !include sx1278/rf_tx_watchdog.yaml
 
 # ==========================================================
 # SPI
@@ -84,7 +100,7 @@ remote_receiver:
   filter: 100us
   idle: 4ms
   buffer_size: 10kb
-  # on_raw (RX-räknare + FT007TH-avkodare) ligger i sx1278-4-givare-sx-diagnostik.yaml.
+  # on_raw (RX-räknare + FT007TH-avkodare) ligger i sx1278/sx1278-4-givare-sx-diagnostik.yaml.
   on_rc_switch:
     then:
       - lambda: |-
@@ -121,488 +137,286 @@ remote_transmitter:
   non_blocking: true
   on_transmit:
     then:
-      - sx127x.set_mode_standby: radio_sx1278
-      - remote_transmitter.digital_write: false
-      - sx127x.set_mode_tx: radio_sx1278
-      - lambda: |-
-          id(tx_started) = millis();
-          id(telldus_diag_tx_begin)->execute(id(tx_label));
-          id(tx_active) = true;
-          id(tx_busy).publish_state(true);
-          id(rf_state).update();
+      - if:
+          condition:
+            lambda: |-
+              return !id(rf_recovering);
+          then:
+            - sx127x.set_mode_standby: radio_sx1278
+            - remote_transmitter.digital_write: false
+            - sx127x.set_mode_tx: radio_sx1278
+            - lambda: |-
+                id(tx_started) = millis();
+                id(telldus_diag_tx_begin)->execute(id(tx_label));
+                id(tx_active) = true;
+                id(tx_busy).publish_state(true);
+                id(rf_state).update();
   on_complete:
     then:
-      - sx127x.set_mode_standby: radio_sx1278
-      - remote_transmitter.digital_write: true
-      - sx127x.set_mode_rx: radio_sx1278
-      - lambda: |-
-          const uint32_t elapsed = millis() - id(tx_started);
-          id(tx_active) = false;
-          id(tx_busy).publish_state(false);
-          id(rf_state).update();
-          id(tx_total)++;
-          id(tx_ms).publish_state(elapsed);
-          id(tx_last).publish_state(id(tx_label));
-          id(telldus_diag_tx_done).execute();
+      - if:
+          condition:
+            lambda: |-
+              return id(tx_active) && !id(rf_recovering);
+          then:
+            - sx127x.set_mode_standby: radio_sx1278
+            - remote_transmitter.digital_write: true
+            - sx127x.set_mode_rx: radio_sx1278
+            - lambda: |-
+                const uint32_t elapsed = millis() - id(tx_started);
+                id(tx_active) = false;
+                id(tx_busy).publish_state(false);
+                id(rf_state).update();
+                id(tx_total)++;
+                if (!id(rf_transmitter).is_failed() && !id(radio_sx1278).is_failed())
+                  id(rf_recovery_armed) = true;
+                id(tx_ms).publish_state(elapsed);
+                id(tx_last).publish_state(id(tx_label));
+                id(telldus_diag_tx_done).execute();
 
-# Switch examples. Add your own pulses before enabling any switch.
-# switch:
-#   - platform: template
-#     name: "Lampa Hallen"
-#     optimistic: true
-#     assumed_state: true
-#     restore_mode: DISABLED
-#
-#     turn_on_action:
-#       - wait_until:
-#           condition:
-#             lambda: 'return !id(tx_active);'
-#           timeout: 5s
-#       - lambda: id(tx_active) = true; id(tx_label) = "Lampa Hallen PÅ";
-#       - remote_transmitter.transmit_raw:
-#           code: []  # Add your captured pulses here.
-#
-#           repeat:
-#             times: 10
-#             wait_time: 10ms
-#
-#     turn_off_action:
-#       - wait_until:
-#           condition:
-#             lambda: 'return !id(tx_active);'
-#           timeout: 5s
-#       - lambda: id(tx_active) = true; id(tx_label) = "Lampa Hallen AV";
-#       - remote_transmitter.transmit_raw:
-#           code: []  # Add your captured pulses here.
-#           repeat:
-#             times: 10
-#             wait_time: 10ms
-#
-#   - platform: template
-#     name: "Kontors lampa"
-#     optimistic: true
-#     assumed_state: true
-#     restore_mode: DISABLED
-#
-#     turn_on_action:
-#       - wait_until:
-#           condition:
-#             lambda: 'return !id(tx_active);'
-#           timeout: 5s
-#       - lambda: id(tx_active) = true; id(tx_label) = "Kontors lampa PÅ";
-#       - remote_transmitter.transmit_raw:
-#           code: []  # Add your captured pulses here.
-#           repeat:
-#             times: 8
-#             wait_time: 1us
-#
-#     turn_off_action:
-#       - wait_until:
-#           condition:
-#             lambda: 'return !id(tx_active);'
-#           timeout: 5s
-#       - lambda: id(tx_active) = true; id(tx_label) = "Kontors lampa AV";
-#       - remote_transmitter.transmit_raw:
-#           code: []  # Add your captured pulses here.
-#           repeat:
-#             times: 8
-#             wait_time: 1us
-#   - platform: template
-#     name: Utelampa Framsida
-#     optimistic: true
-#     assumed_state: true
-#     restore_mode: DISABLED
-#     turn_on_action:
-#     # Vänta tills radion är ledig så att två kommandon inte krockar.
-#     - wait_until:
-#         condition:
-#           lambda: 'return !id(tx_active);'
-#         timeout: 5s
-#     - lambda: id(tx_active) = true; id(tx_label) = "Utelampa Framsida PÅ";
-#     - remote_transmitter.transmit_raw:
-#         code: []  # Add your captured pulses here.
-#         repeat:
-#           times: 8
-#           wait_time: 1us
-#     turn_off_action:
-#     # Vänta tills radion är ledig så att två kommandon inte krockar.
-#     - wait_until:
-#         condition:
-#           lambda: 'return !id(tx_active);'
-#         timeout: 5s
-#     - lambda: id(tx_active) = true; id(tx_label) = "Utelampa Framsida AV";
-#     - remote_transmitter.transmit_raw:
-#         code: []  # Add your captured pulses here.
-#         repeat:
-#           times: 8
-#           wait_time: 1us
-#   - platform: template
-#     name: Utelampa Sovrum
-#     optimistic: true
-#     assumed_state: true
-#     restore_mode: DISABLED
-#     turn_on_action:
-#     # Vänta tills radion är ledig så att två kommandon inte krockar.
-#     - wait_until:
-#         condition:
-#           lambda: 'return !id(tx_active);'
-#         timeout: 5s
-#     - lambda: id(tx_active) = true; id(tx_label) = "Utelampa Sovrum PÅ";
-#     - remote_transmitter.transmit_raw:
-#         code: []  # Add your captured pulses here.
-#         repeat:
-#           times: 8
-#           wait_time: 1us
-#     turn_off_action:
-#     # Vänta tills radion är ledig så att två kommandon inte krockar.
-#     - wait_until:
-#         condition:
-#           lambda: 'return !id(tx_active);'
-#         timeout: 5s
-#     - lambda: id(tx_active) = true; id(tx_label) = "Utelampa Sovrum AV";
-#     - remote_transmitter.transmit_raw:
-#         code: []  # Add your captured pulses here.
-#         repeat:
-#           times: 8
-#           wait_time: 1us
-#   - platform: template
-#     name: Utelampa Vardagsrum
-#     optimistic: true
-#     assumed_state: true
-#     restore_mode: DISABLED
-#     turn_on_action:
-#     # Vänta tills radion är ledig så att två kommandon inte krockar.
-#     - wait_until:
-#         condition:
-#           lambda: 'return !id(tx_active);'
-#         timeout: 5s
-#     - lambda: id(tx_active) = true; id(tx_label) = "Utelampa Vardagsrum PÅ";
-#     - remote_transmitter.transmit_raw:
-#         code: []  # Add your captured pulses here.
-#         repeat:
-#           times: 8
-#           wait_time: 1us
-#     turn_off_action:
-#     # Vänta tills radion är ledig så att två kommandon inte krockar.
-#     - wait_until:
-#         condition:
-#           lambda: 'return !id(tx_active);'
-#         timeout: 5s
-#     - lambda: id(tx_active) = true; id(tx_label) = "Utelampa Vardagsrum AV";
-#     - remote_transmitter.transmit_raw:
-#         code: []  # Add your captured pulses here.
-#         repeat:
-#           times: 8
-#           wait_time: 1us
-#   - platform: template
-#     name: Utelampa Mellan
-#     optimistic: true
-#     assumed_state: true
-#     restore_mode: DISABLED
-#     turn_on_action:
-#     # Vänta tills radion är ledig så att två kommandon inte krockar.
-#     - wait_until:
-#         condition:
-#           lambda: 'return !id(tx_active);'
-#         timeout: 5s
-#     - lambda: id(tx_active) = true; id(tx_label) = "Utelampa Mellan PÅ";
-#     - remote_transmitter.transmit_raw:
-#         code: []  # Add your captured pulses here.
-#         repeat:
-#           times: 8
-#           wait_time: 1us
-#     turn_off_action:
-#     # Vänta tills radion är ledig så att två kommandon inte krockar.
-#     - wait_until:
-#         condition:
-#           lambda: 'return !id(tx_active);'
-#         timeout: 5s
-#     - lambda: id(tx_active) = true; id(tx_label) = "Utelampa Mellan AV";
-#     - remote_transmitter.transmit_raw:
-#         code: []  # Add your captured pulses here.
-#         repeat:
-#           times: 8
-#           wait_time: 1us
-#   - platform: template
-#     name: Vardagsrum Lampa
-#     optimistic: true
-#     assumed_state: true
-#     restore_mode: DISABLED
-#     turn_on_action:
-#     # Vänta tills radion är ledig så att två kommandon inte krockar.
-#     - wait_until:
-#         condition:
-#           lambda: 'return !id(tx_active);'
-#         timeout: 5s
-#     - lambda: id(tx_active) = true; id(tx_label) = "Vardagsrum Lampa PÅ";
-#     - remote_transmitter.transmit_raw:
-#         code: []  # Add your captured pulses here.
-#         repeat:
-#           times: 10
-#           wait_time: 10ms
-#     turn_off_action:
-#     # Vänta tills radion är ledig så att två kommandon inte krockar.
-#     - wait_until:
-#         condition:
-#           lambda: 'return !id(tx_active);'
-#         timeout: 5s
-#     - lambda: id(tx_active) = true; id(tx_label) = "Vardagsrum Lampa AV";
-#     - remote_transmitter.transmit_raw:
-#         code: []  # Add your captured pulses here.
-#         repeat:
-#           times: 10
-#           wait_time: 10ms
-#
-#   - platform: template
-#     name: "Nexa 1"
-#     optimistic: true
-#     assumed_state: true
-#     restore_mode: DISABLED
-#     turn_on_action:
-#       - wait_until:
-#           condition:
-#             lambda: 'return !id(tx_active);'
-#           timeout: 5s
-#       - lambda: id(tx_active) = true; id(tx_label) = "Nexa 1 PÅ";
-#       - remote_transmitter.transmit_raw:
-#           code: []  # Add your captured pulses here.
-#           repeat:
-#             times: 10
-#             wait_time: 1us
-#     turn_off_action:
-#       - wait_until:
-#           condition:
-#             lambda: 'return !id(tx_active);'
-#           timeout: 5s
-#       - lambda: id(tx_active) = true; id(tx_label) = "Nexa 1 AV";
-#       - remote_transmitter.transmit_raw:
-#           code: []  # Add your captured pulses here.
-#           repeat:
-#             times: 10
-#             wait_time: 1us
-#
-#   - platform: template
-#     name: "Uttag 1"
-#     optimistic: true
-#     assumed_state: true
-#     restore_mode: DISABLED
-#     turn_on_action:
-#       - wait_until:
-#           condition:
-#             lambda: 'return !id(tx_active);'
-#           timeout: 5s
-#       - lambda: id(tx_active) = true; id(tx_label) = "Uttag 1 PÅ";
-#       - remote_transmitter.transmit_raw:
-#           code: []  # Add your captured pulses here.
-#           repeat:
-#             times: 10
-#             wait_time: 10ms
-#     turn_off_action:
-#       - wait_until:
-#           condition:
-#             lambda: 'return !id(tx_active);'
-#           timeout: 5s
-#       - lambda: id(tx_active) = true; id(tx_label) = "Uttag 1 AV";
-#       - remote_transmitter.transmit_raw:
-#           code: []  # Add your captured pulses here.
-#           repeat:
-#             times: 10
-#             wait_time: 10ms
-#
-#   - platform: template
-#     name: "433 MHz Telldus ny 3"
-#     optimistic: true
-#     assumed_state: true
-#     restore_mode: DISABLED
-#     turn_on_action:
-#       - wait_until:
-#           condition:
-#             lambda: 'return !id(tx_active);'
-#           timeout: 5s
-#       - lambda: id(tx_active) = true; id(tx_label) = "433 MHz Telldus ny 3 PÅ";
-#       - remote_transmitter.transmit_raw:
-#           code: []  # Add your captured pulses here.
-#           repeat:
-#             times: 10
-#             wait_time: 10ms
-#     turn_off_action:
-#       - wait_until:
-#           condition:
-#             lambda: 'return !id(tx_active);'
-#           timeout: 5s
-#       - lambda: id(tx_active) = true; id(tx_label) = "433 MHz Telldus ny 3 AV";
-#       - remote_transmitter.transmit_raw:
-#           code: []  # Add your captured pulses here.
-#           repeat:
-#             times: 10
-#             wait_time: 10ms
-#
-#   - platform: template
-#     name: "433 MHz Telldus ny 4"
-#     optimistic: true
-#     assumed_state: true
-#     restore_mode: DISABLED
-#     turn_on_action:
-#       - wait_until:
-#           condition:
-#             lambda: 'return !id(tx_active);'
-#           timeout: 5s
-#       - lambda: id(tx_active) = true; id(tx_label) = "433 MHz Telldus ny 4 PÅ";
-#       - remote_transmitter.transmit_raw:
-#           code: []  # Add your captured pulses here.
-#           repeat:
-#             times: 10
-#             wait_time: 10ms
-#     turn_off_action:
-#       - wait_until:
-#           condition:
-#             lambda: 'return !id(tx_active);'
-#           timeout: 5s
-#       - lambda: id(tx_active) = true; id(tx_label) = "433 MHz Telldus ny 4 AV";
-#       - remote_transmitter.transmit_raw:
-#           code: []  # Add your captured pulses here.
-#           repeat:
-#             times: 10
-#             wait_time: 10ms
-#
-#   - platform: template
-#     name: "3-Lampa Källare"
-#     optimistic: true
-#     assumed_state: true
-#     restore_mode: DISABLED
-#     turn_on_action:
-#       - wait_until:
-#           condition:
-#             lambda: 'return !id(tx_active);'
-#           timeout: 5s
-#       - lambda: id(tx_active) = true; id(tx_label) = "3-Lampa Källare PÅ";
-#       - remote_transmitter.transmit_raw:
-#           code: []  # Add your captured pulses here.
-#           repeat:
-#             times: 10
-#             wait_time: 10ms
-#     turn_off_action:
-#       - wait_until:
-#           condition:
-#             lambda: 'return !id(tx_active);'
-#           timeout: 5s
-#       - lambda: id(tx_active) = true; id(tx_label) = "3-Lampa Källare AV";
-#       - remote_transmitter.transmit_raw:
-#           code: []  # Add your captured pulses here.
-#           repeat:
-#             times: 10
-#             wait_time: 10ms
-#
-#   - platform: template
-#     name: "433 MHz Telldus ny 6"
-#     optimistic: true
-#     assumed_state: true
-#     restore_mode: DISABLED
-#     turn_on_action:
-#       - wait_until:
-#           condition:
-#             lambda: 'return !id(tx_active);'
-#           timeout: 5s
-#       - lambda: id(tx_active) = true; id(tx_label) = "433 MHz Telldus ny 6 PÅ";
-#       - remote_transmitter.transmit_raw:
-#           code: []  # Add your captured pulses here.
-#           repeat:
-#             times: 10
-#             wait_time: 10ms
-#     turn_off_action:
-#       - wait_until:
-#           condition:
-#             lambda: 'return !id(tx_active);'
-#           timeout: 5s
-#       - lambda: id(tx_active) = true; id(tx_label) = "433 MHz Telldus ny 6 AV";
-#       - remote_transmitter.transmit_raw:
-#           code: []  # Add your captured pulses here.
-#           repeat:
-#             times: 10
-#             wait_time: 10ms
-#
-#   - platform: template
-#     name: "Nexa 2"
-#     optimistic: true
-#     assumed_state: true
-#     restore_mode: DISABLED
-#     turn_on_action:
-#       - wait_until:
-#           condition:
-#             lambda: 'return !id(tx_active);'
-#           timeout: 5s
-#       - lambda: id(tx_active) = true; id(tx_label) = "Nexa 2 PÅ";
-#       - remote_transmitter.transmit_raw:
-#           code: []  # Add your captured pulses here.
-#           repeat:
-#             times: 10
-#             wait_time: 1us
-#     turn_off_action:
-#       - wait_until:
-#           condition:
-#             lambda: 'return !id(tx_active);'
-#           timeout: 5s
-#       - lambda: id(tx_active) = true; id(tx_label) = "Nexa 2 AV";
-#       - remote_transmitter.transmit_raw:
-#           code: []  # Add your captured pulses here.
-#           repeat:
-#             times: 10
-#             wait_time: 1us
-#
-#   - platform: template
-#     name: "Uttag 2"
-#     optimistic: true
-#     assumed_state: true
-#     restore_mode: DISABLED
-#     turn_on_action:
-#       - wait_until:
-#           condition:
-#             lambda: 'return !id(tx_active);'
-#           timeout: 5s
-#       - lambda: id(tx_active) = true; id(tx_label) = "Uttag 2 PÅ";
-#       - remote_transmitter.transmit_raw:
-#           code: []  # Add your captured pulses here.
-#           repeat:
-#             times: 10
-#             wait_time: 10ms
-#     turn_off_action:
-#       - wait_until:
-#           condition:
-#             lambda: 'return !id(tx_active);'
-#           timeout: 5s
-#       - lambda: id(tx_active) = true; id(tx_label) = "Uttag 2 AV";
-#       - remote_transmitter.transmit_raw:
-#           code: []  # Add your captured pulses here.
-#           repeat:
-#             times: 10
-#             wait_time: 10ms
-#   - platform: template
-#     name: "Utomhus Uttag"
-#     optimistic: true
-#     assumed_state: true
-#     restore_mode: DISABLED
-#     turn_on_action:
-#       - wait_until:
-#           condition:
-#             lambda: 'return !id(tx_active);'
-#           timeout: 5s
-#       - lambda: id(tx_active) = true; id(tx_label) = "Utomhus Uttag PÅ";
-#       - remote_transmitter.transmit_raw:
-#           code: []  # Add your captured pulses here.
-#           repeat:
-#             times: 10
-#             wait_time: 10ms
-#     turn_off_action:
-#       - wait_until:
-#           condition:
-#             lambda: 'return !id(tx_active);'
-#           timeout: 5s
-#       - lambda: id(tx_active) = true; id(tx_label) = "Utomhus Uttag AV";
-#       - remote_transmitter.transmit_raw:
-#           code: []  # Add your captured pulses here.
-#           repeat:
-#             times: 10
-#             wait_time: 10ms
+# DIO2 delad, alla enheter (flyttade från CC1101-kortet).
+# restore_mode: DISABLED = ingen sändning vid uppstart.
+switch:
+  - platform: template
+    name: "Lampa Hallen"
+    optimistic: true
+    assumed_state: true
+    restore_mode: DISABLED
+
+    turn_on_action:
+      - script.execute:
+          id: rf_tx_queue
+          rf_command: 1
+
+    turn_off_action:
+      - script.execute:
+          id: rf_tx_queue
+          rf_command: 2
+
+  - platform: template
+    name: "Kontors lampa"
+    optimistic: true
+    assumed_state: true
+    restore_mode: DISABLED
+
+    turn_on_action:
+      - script.execute:
+          id: rf_tx_queue
+          rf_command: 3
+
+    turn_off_action:
+      - script.execute:
+          id: rf_tx_queue
+          rf_command: 4
+
+  - platform: template
+    name: Utelampa Framsida
+    optimistic: true
+    assumed_state: true
+    restore_mode: DISABLED
+    turn_on_action:
+      - script.execute:
+          id: rf_tx_queue
+          rf_command: 5
+
+    turn_off_action:
+      - script.execute:
+          id: rf_tx_queue
+          rf_command: 6
+
+  - platform: template
+    name: Utelampa Sovrum
+    optimistic: true
+    assumed_state: true
+    restore_mode: DISABLED
+    turn_on_action:
+      - script.execute:
+          id: rf_tx_queue
+          rf_command: 7
+
+    turn_off_action:
+      - script.execute:
+          id: rf_tx_queue
+          rf_command: 8
+
+  - platform: template
+    name: Utelampa Vardagsrum
+    optimistic: true
+    assumed_state: true
+    restore_mode: DISABLED
+    turn_on_action:
+      - script.execute:
+          id: rf_tx_queue
+          rf_command: 9
+
+    turn_off_action:
+      - script.execute:
+          id: rf_tx_queue
+          rf_command: 10
+
+  - platform: template
+    name: Utelampa Mellan
+    optimistic: true
+    assumed_state: true
+    restore_mode: DISABLED
+    turn_on_action:
+      - script.execute:
+          id: rf_tx_queue
+          rf_command: 11
+
+    turn_off_action:
+      - script.execute:
+          id: rf_tx_queue
+          rf_command: 12
+
+  - platform: template
+    name: Vardagsrum Lampa
+    optimistic: true
+    assumed_state: true
+    restore_mode: DISABLED
+    turn_on_action:
+      - script.execute:
+          id: rf_tx_queue
+          rf_command: 13
+
+    turn_off_action:
+      - script.execute:
+          id: rf_tx_queue
+          rf_command: 14
+
+  - platform: template
+    name: "Nexa 1"
+    optimistic: true
+    assumed_state: true
+    restore_mode: DISABLED
+    turn_on_action:
+      - script.execute:
+          id: rf_tx_queue
+          rf_command: 15
+
+    turn_off_action:
+      - script.execute:
+          id: rf_tx_queue
+          rf_command: 16
+
+  - platform: template
+    name: "Uttag 1"
+    optimistic: true
+    assumed_state: true
+    restore_mode: DISABLED
+    turn_on_action:
+      - script.execute:
+          id: rf_tx_queue
+          rf_command: 17
+
+    turn_off_action:
+      - script.execute:
+          id: rf_tx_queue
+          rf_command: 18
+
+  - platform: template
+    name: "433 MHz Telldus ny 3"
+    optimistic: true
+    assumed_state: true
+    restore_mode: DISABLED
+    turn_on_action:
+      - script.execute:
+          id: rf_tx_queue
+          rf_command: 19
+
+    turn_off_action:
+      - script.execute:
+          id: rf_tx_queue
+          rf_command: 20
+
+  - platform: template
+    name: "433 MHz Telldus ny 4"
+    optimistic: true
+    assumed_state: true
+    restore_mode: DISABLED
+    turn_on_action:
+      - script.execute:
+          id: rf_tx_queue
+          rf_command: 21
+
+    turn_off_action:
+      - script.execute:
+          id: rf_tx_queue
+          rf_command: 22
+
+  - platform: template
+    name: "3-Lampa Källare"
+    optimistic: true
+    assumed_state: true
+    restore_mode: DISABLED
+    turn_on_action:
+      - script.execute:
+          id: rf_tx_queue
+          rf_command: 23
+
+    turn_off_action:
+      - script.execute:
+          id: rf_tx_queue
+          rf_command: 24
+
+  - platform: template
+    name: "433 MHz Telldus ny 6"
+    optimistic: true
+    assumed_state: true
+    restore_mode: DISABLED
+    turn_on_action:
+      - script.execute:
+          id: rf_tx_queue
+          rf_command: 25
+
+    turn_off_action:
+      - script.execute:
+          id: rf_tx_queue
+          rf_command: 26
+
+  - platform: template
+    name: "Nexa 2"
+    optimistic: true
+    assumed_state: true
+    restore_mode: DISABLED
+    turn_on_action:
+      - script.execute:
+          id: rf_tx_queue
+          rf_command: 27
+
+    turn_off_action:
+      - script.execute:
+          id: rf_tx_queue
+          rf_command: 28
+
+  - platform: template
+    name: "Uttag 2"
+    optimistic: true
+    assumed_state: true
+    restore_mode: DISABLED
+    turn_on_action:
+      - script.execute:
+          id: rf_tx_queue
+          rf_command: 29
+
+    turn_off_action:
+      - script.execute:
+          id: rf_tx_queue
+          rf_command: 30
+
+  - platform: template
+    name: "Utomhus Uttag"
+    optimistic: true
+    assumed_state: true
+    restore_mode: DISABLED
+    turn_on_action:
+      - script.execute:
+          id: rf_tx_queue
+          rf_command: 31
+
+    turn_off_action:
+      - script.execute:
+          id: rf_tx_queue
+          rf_command: 32
 
 # ==========================================================
 # DIAGNOSTIK
@@ -625,20 +439,19 @@ globals:
     type: std::string
     initial_value: '""'
 
-binary_sensor:
   # Optional motion sensor. Set your own Nexa device and channel before enabling.
+binary_sensor:
   # - platform: remote_receiver
-  #   name: "Rörelse vid dörren"
-  #   device_class: motion
-  #   nexa:
-  #     device: 0x0  # Replace with your own Nexa device ID.
-  #     group: 0
-  #     state: 1
-  #     channel: 0  # Replace with the channel from your capture.
-  #     level: 0
-  #   filters:
-  #     - delayed_off: 2s
-
+  #    name: "Rörelse vid dörren"
+  #    device_class: motion
+  #    nexa:
+  #      device: 0x0  # Replace with your own Nexa device ID.
+  #      group: 0
+  #      state: 1
+  #      channel: 0  # Replace with the channel from your capture.
+  #      level: 0
+  #    filters:
+  #      - delayed_off: 2s
   - platform: status
     name: "Online"
     entity_category: ""
@@ -671,6 +484,7 @@ sensor:
 
   - platform: template
     name: "RX ramar"
+    state_class: total_increasing
     icon: mdi:signal
     accuracy_decimals: 0
     update_interval: 5s
@@ -678,6 +492,7 @@ sensor:
 
   - platform: template
     name: "TX kommandon"
+    state_class: total_increasing
     icon: mdi:access-point
     accuracy_decimals: 0
     update_interval: 5s
@@ -705,6 +520,7 @@ text_sensor:
     icon: mdi:radio-tower
     update_interval: 30s
     lambda: |-
+      if (id(rf_recovering)) return {"Fel - TX-timeout"};
       if (id(radio_sx1278).is_failed() || id(rf_receiver).is_failed() || id(rf_transmitter).is_failed())
         return {"Fel"};
       if (id(tx_active)) return {"TX"};
@@ -731,5 +547,6 @@ text_sensor:
 
 button:
   - platform: restart
+    id: rf_restart_button
     name: "Starta om"
     entity_category: config

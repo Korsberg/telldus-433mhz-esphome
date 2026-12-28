@@ -5,12 +5,16 @@ views:
     icon: mdi:radio-tower
     type: sections
     max_columns: 4
+    badges:
+      - type: entity
+        entity: button.example_sx1278_restart
+        show_name: true
     sections:
       - type: grid
         cards:
           - type: custom:mushroom-title-card
             title: Telldus 433 MHz PRO
-            subtitle: Styrning och klimat · SX1278 | Rörelse · CC1101
+            subtitle: Styrning och klimat · SX1278 | Rörelse · SX1278
             grid_options:
               columns: full
               rows: auto
@@ -1324,6 +1328,7 @@ views:
               columns: 6
               rows: auto
       - type: grid
+        column_span: 4
         cards:
           - type: history-graph
             title: Belysning · senaste 24 timmarna
@@ -1432,397 +1437,6 @@ views:
               rows: auto
       - type: grid
         cards:
-          - type: custom:mushroom-title-card
-            title: Rörelsesensor
-            grid_options:
-              columns: full
-              rows: auto
-          - type: custom:mushroom-template-card
-            entity: binary_sensor.example_door_motion
-            primary: Rörelse vid dörren
-            secondary: >-
-              {% if is_state(entity,'on') %}Rörelse registrerad{% elif
-              is_state(entity,'off') %}Ingen aktiv rörelsesignal{% else %}Ingen
-              avläsning{% endif %}
-            icon: mdi:motion-sensor
-            color: >-
-              {% if is_state(entity,'on') %}orange{% elif is_state(entity,'off')
-              %}green{% else %}grey{% endif %}
-            tap_action:
-              action: more-info
-            icon_tap_action:
-              action: more-info
-            hold_action:
-              action: more-info
-            double_tap_action:
-              action: none
-            grid_options:
-              columns: full
-              rows: auto
-          - type: history-graph
-            title: Rörelse vid dörren · 24 timmar
-            hours_to_show: 24
-            entities:
-              - binary_sensor.example_door_motion
-            grid_options:
-              columns: full
-              rows: auto
-      - type: grid
-        cards:
-          - type: vertical-stack
-            cards:
-              - type: custom:mushroom-title-card
-                title: Klimatgivare
-                subtitle: Temperatur och luftfuktighet
-              - type: grid
-                columns: 2
-                square: false
-                cards:
-                  - type: custom:mushroom-template-card
-                    entity: sensor.example_sx1278_sensor_1_temperature
-                    primary: Givare 1
-                    secondary: >-
-                      {% set t =
-                      states('sensor.example_sx1278_sensor_1_temperature') |
-                      float(none) -%}
-
-                      {% set h =
-                      states('sensor.example_sx1278_sensor_1_humidity') |
-                      float(none) -%}
-
-                      {{ (t | round(1) | string ~ ' °C') if t is not none else
-                      'Temp saknas' }}
-
-                      · {{ (h | round(0) | int | string ~ ' %') if h is not none
-                      else 'Fukt saknas' }}
-                    color: >-
-                      {% set t =
-                      is_number(states('sensor.example_sx1278_sensor_1_temperature'))
-                      -%}
-
-                      {% set h =
-                      is_number(states('sensor.example_sx1278_sensor_1_humidity'))
-                      -%}
-
-                      {{ 'green' if t and h else ('amber' if t or h else 'grey')
-                      }}
-                    icon: mdi:thermometer-water
-                    multiline_secondary: true
-                    tap_action:
-                      action: more-info
-                    hold_action:
-                      action: more-info
-                      entity: sensor.example_sx1278_sensor_1_humidity
-                  - type: custom:mushroom-template-card
-                    entity: sensor.example_sx1278_sensor_2_temperature
-                    primary: Givare 2
-                    secondary: >-
-                      {% set t =
-                      states('sensor.example_sx1278_sensor_2_temperature') |
-                      float(none) -%}
-
-                      {% set h =
-                      states('sensor.example_sx1278_sensor_2_humidity') |
-                      float(none) -%}
-
-                      {{ (t | round(1) | string ~ ' °C') if t is not none else
-                      'Temp saknas' }}
-
-                      · {{ (h | round(0) | int | string ~ ' %') if h is not none
-                      else 'Fukt saknas' }}
-                    color: >-
-                      {% set t =
-                      is_number(states('sensor.example_sx1278_sensor_2_temperature'))
-                      -%}
-
-                      {% set h =
-                      is_number(states('sensor.example_sx1278_sensor_2_humidity'))
-                      -%}
-
-                      {{ 'green' if t and h else ('amber' if t or h else 'grey')
-                      }}
-                    icon: mdi:thermometer-water
-                    multiline_secondary: true
-                    tap_action:
-                      action: more-info
-                    hold_action:
-                      action: more-info
-                      entity: sensor.example_sx1278_sensor_2_humidity
-                  - type: custom:mushroom-template-card
-                    entity: sensor.example_sx1278_sensor_3_temperature
-                    primary: Givare 3
-                    secondary: >-
-                      {% set t =
-                      states('sensor.example_sx1278_sensor_3_temperature') |
-                      float(none) -%}
-
-                      {% set h =
-                      states('sensor.example_sx1278_sensor_3_humidity') |
-                      float(none) -%}
-
-                      {{ (t | round(1) | string ~ ' °C') if t is not none else
-                      'Temp saknas' }}
-
-                      · {{ (h | round(0) | int | string ~ ' %') if h is not none
-                      else 'Fukt saknas' }}
-                    color: >-
-                      {% set t =
-                      is_number(states('sensor.example_sx1278_sensor_3_temperature'))
-                      -%}
-
-                      {% set h =
-                      is_number(states('sensor.example_sx1278_sensor_3_humidity'))
-                      -%}
-
-                      {{ 'green' if t and h else ('amber' if t or h else 'grey')
-                      }}
-                    icon: mdi:thermometer-water
-                    multiline_secondary: true
-                    tap_action:
-                      action: more-info
-                    hold_action:
-                      action: more-info
-                      entity: sensor.example_sx1278_sensor_3_humidity
-                  - type: custom:mushroom-template-card
-                    entity: sensor.example_sx1278_sensor_4_temperature
-                    primary: Givare 4
-                    secondary: >-
-                      {% set t =
-                      states('sensor.example_sx1278_sensor_4_temperature') |
-                      float(none) -%}
-
-                      {% set h =
-                      states('sensor.example_sx1278_sensor_4_humidity') |
-                      float(none) -%}
-
-                      {{ (t | round(1) | string ~ ' °C') if t is not none else
-                      'Temp saknas' }}
-
-                      · {{ (h | round(0) | int | string ~ ' %') if h is not none
-                      else 'Fukt saknas' }}
-                    color: >-
-                      {% set t =
-                      is_number(states('sensor.example_sx1278_sensor_4_temperature'))
-                      -%}
-
-                      {% set h =
-                      is_number(states('sensor.example_sx1278_sensor_4_humidity'))
-                      -%}
-
-                      {{ 'green' if t and h else ('amber' if t or h else 'grey')
-                      }}
-                    icon: mdi:thermometer-water
-                    multiline_secondary: true
-                    tap_action:
-                      action: more-info
-                    hold_action:
-                      action: more-info
-                      entity: sensor.example_sx1278_sensor_4_humidity
-            grid_options:
-              columns: full
-              rows: auto
-          - type: vertical-stack
-            cards:
-              - type: custom:mushroom-template-card
-                primary: RF-brytarstatus
-                secondary: |-
-                  {% set enheter = [
-                    'switch.example_sx1278_basement',
-                    'switch.example_sx1278_office',
-                    'switch.example_sx1278_hall',
-                    'switch.example_sx1278_living_room',
-                    'switch.example_sx1278_outdoor_front',
-                    'switch.example_sx1278_outdoor_side',
-                    'switch.example_sx1278_outdoor_bedroom',
-                    'switch.example_sx1278_outdoor_living_room',
-                    'switch.example_sx1278_outdoor_outlet',
-                    'switch.example_sx1278_outlet_1',
-                    'switch.example_sx1278_outlet_2',
-                    'switch.example_sx1278_nexa_1',
-                    'switch.example_sx1278_rf_test_1',
-                    'switch.example_sx1278_rf_test_2',
-                    'switch.example_sx1278_rf_test_3',
-                    'switch.example_sx1278_nexa_2'
-                  ] -%}
-                  {% set ns = namespace(on=0, tillgangliga=0) -%}
-                  {% for e in enheter -%}
-                    {% if is_state(e, 'on') %}{% set ns.on = ns.on + 1 %}{% endif -%}
-                    {% if states(e) in ['on', 'off'] %}{% set ns.tillgangliga = ns.tillgangliga + 1 %}{% endif -%}
-                  {% endfor -%}
-                  {{ ns.on }} på · {{ ns.tillgangliga }}/16 tillgängliga i HA
-                icon: mdi:radio-tower
-                color: blue
-                multiline_secondary: true
-                tap_action:
-                  action: none
-              - type: custom:mushroom-chips-card
-                alignment: start
-                chips:
-                  - type: template
-                    entity: switch.example_sx1278_basement
-                    content: Källare
-                    icon: >-
-                      {{ 'mdi:circle' if
-                      is_state('switch.example_sx1278_basement', 'on') else
-                      ('mdi:circle-outline' if
-                      is_state('switch.example_sx1278_basement', 'off')
-                      else 'mdi:help-circle-outline') }}
-                    icon_color: >-
-                      {{ 'amber' if
-                      is_state('switch.example_sx1278_basement', 'on') else
-                      ('grey' if is_state('switch.example_sx1278_basement',
-                      'off') else 'red') }}
-                    tap_action:
-                      action: more-info
-                  - type: template
-                    entity: switch.example_sx1278_office
-                    content: Kontor
-                    icon: >-
-                      {{ 'mdi:circle' if
-                      is_state('switch.example_sx1278_office', 'on') else
-                      ('mdi:circle-outline' if
-                      is_state('switch.example_sx1278_office', 'off') else
-                      'mdi:help-circle-outline') }}
-                    icon_color: >-
-                      {{ 'amber' if
-                      is_state('switch.example_sx1278_office', 'on') else
-                      ('grey' if is_state('switch.example_sx1278_office',
-                      'off') else 'red') }}
-                    tap_action:
-                      action: more-info
-                  - type: template
-                    entity: switch.example_sx1278_hall
-                    content: Hall
-                    icon: >-
-                      {{ 'mdi:circle' if
-                      is_state('switch.example_sx1278_hall', 'on') else
-                      ('mdi:circle-outline' if
-                      is_state('switch.example_sx1278_hall', 'off') else
-                      'mdi:help-circle-outline') }}
-                    icon_color: >-
-                      {{ 'amber' if is_state('switch.example_sx1278_hall',
-                      'on') else ('grey' if
-                      is_state('switch.example_sx1278_hall', 'off') else
-                      'red') }}
-                    tap_action:
-                      action: more-info
-                  - type: template
-                    entity: switch.example_sx1278_living_room
-                    content: Vardagsrum
-                    icon: >-
-                      {{ 'mdi:circle' if
-                      is_state('switch.example_sx1278_living_room', 'on')
-                      else ('mdi:circle-outline' if
-                      is_state('switch.example_sx1278_living_room', 'off')
-                      else 'mdi:help-circle-outline') }}
-                    icon_color: >-
-                      {{ 'amber' if
-                      is_state('switch.example_sx1278_living_room', 'on')
-                      else ('grey' if
-                      is_state('switch.example_sx1278_living_room', 'off')
-                      else 'red') }}
-                    tap_action:
-                      action: more-info
-                  - type: template
-                    entity: switch.example_sx1278_outdoor_front
-                    content: Ute framsida
-                    icon: >-
-                      {{ 'mdi:circle' if
-                      is_state('switch.example_sx1278_outdoor_front', 'on')
-                      else ('mdi:circle-outline' if
-                      is_state('switch.example_sx1278_outdoor_front', 'off')
-                      else 'mdi:help-circle-outline') }}
-                    icon_color: >-
-                      {{ 'amber' if
-                      is_state('switch.example_sx1278_outdoor_front', 'on')
-                      else ('grey' if
-                      is_state('switch.example_sx1278_outdoor_front', 'off')
-                      else 'red') }}
-                    tap_action:
-                      action: more-info
-                  - type: template
-                    entity: switch.example_sx1278_outdoor_side
-                    content: Ute mellan
-                    icon: >-
-                      {{ 'mdi:circle' if
-                      is_state('switch.example_sx1278_outdoor_side', 'on') else
-                      ('mdi:circle-outline' if
-                      is_state('switch.example_sx1278_outdoor_side', 'off')
-                      else 'mdi:help-circle-outline') }}
-                    icon_color: >-
-                      {{ 'amber' if
-                      is_state('switch.example_sx1278_outdoor_side', 'on') else
-                      ('grey' if is_state('switch.example_sx1278_outdoor_side',
-                      'off') else 'red') }}
-                    tap_action:
-                      action: more-info
-                  - type: template
-                    entity: switch.example_sx1278_outdoor_bedroom
-                    content: Ute sovrum
-                    icon: >-
-                      {{ 'mdi:circle' if
-                      is_state('switch.example_sx1278_outdoor_bedroom', 'on') else
-                      ('mdi:circle-outline' if
-                      is_state('switch.example_sx1278_outdoor_bedroom', 'off')
-                      else 'mdi:help-circle-outline') }}
-                    icon_color: >-
-                      {{ 'amber' if
-                      is_state('switch.example_sx1278_outdoor_bedroom', 'on') else
-                      ('grey' if is_state('switch.example_sx1278_outdoor_bedroom',
-                      'off') else 'red') }}
-                    tap_action:
-                      action: more-info
-                  - type: template
-                    entity: switch.example_sx1278_outdoor_living_room
-                    content: Ute vardagsrum
-                    icon: >-
-                      {{ 'mdi:circle' if
-                      is_state('switch.example_sx1278_outdoor_living_room', 'on')
-                      else ('mdi:circle-outline' if
-                      is_state('switch.example_sx1278_outdoor_living_room', 'off')
-                      else 'mdi:help-circle-outline') }}
-                    icon_color: >-
-                      {{ 'amber' if
-                      is_state('switch.example_sx1278_outdoor_living_room', 'on')
-                      else ('grey' if
-                      is_state('switch.example_sx1278_outdoor_living_room', 'off')
-                      else 'red') }}
-                    tap_action:
-                      action: more-info
-                  - type: template
-                    entity: switch.example_sx1278_outdoor_outlet
-                    content: Utomhusuttag
-                    icon: >-
-                      {{ 'mdi:circle' if
-                      is_state('switch.example_sx1278_outdoor_outlet', 'on') else
-                      ('mdi:circle-outline' if
-                      is_state('switch.example_sx1278_outdoor_outlet', 'off') else
-                      'mdi:help-circle-outline') }}
-                    icon_color: >-
-                      {{ 'amber' if
-                      is_state('switch.example_sx1278_outdoor_outlet', 'on') else
-                      ('grey' if is_state('switch.example_sx1278_outdoor_outlet',
-                      'off') else 'red') }}
-                    tap_action:
-                      action: more-info
-                  - type: template
-                    entity: switch.example_sx1278_outlet_1
-                    content: Uttag 1
-                    icon: >-
-                      {{ 'mdi:circle' if is_state('switch.example_sx1278_outlet_1',
-                      'on') else ('mdi:circle-outline' if
-                      is_state('switch.example_sx1278_outlet_1', 'off') else
-                      'mdi:help-circle-outline') }}
-                    icon_color: >-
-                      {{ 'amber' if is_state('switch.example_sx1278_outlet_1',
-                      'on') else ('grey' if
-                      is_state('switch.example_sx1278_outlet_1', 'off') else 'red')
-                      }}
-                    tap_action:
-                      action: more-info
-                  - type: template
-      - type: grid
-        cards:
           - type: custom:expander-card
             grid_options:
               columns: full
@@ -1844,45 +1458,88 @@ views:
                 action: none
             cards:
               - type: markdown
-                content: |-
-                  {% set dev = device_id('switch.example_sx1278_office') %}
-                  {% set ids = device_entities(dev) if dev else [] %}
-                  {% set rf = namespace(rx=none, tx_total=0, tx_seen=0, tx_rows=[], rx_rows=[]) %}
-                  {% for entity in ids if entity.startswith('sensor.') %}
-                    {% set name = state_attr(entity, 'friendly_name') or '' %}
-                    {% set value = states(entity) %}
-                    {% if name.endswith('RX giltiga FT007TH-paket') %}
-                      {% set rf.rx = value | int if is_number(value) else none %}
-                    {% elif 'RX givare ' in name and name.endswith(' senast mottaget') %}
-                      {% set number = name.split('RX givare ')[-1].split(' ')[0] %}
-                      {% set rf.rx_rows = rf.rx_rows + [(number, value)] %}
-                    {% elif name.endswith(' TX slutförda') and is_number(value) %}
-                      {% set count = value | int %}
+                content: |
+                  {% set p = 'sensor.example_sx1278_' -%}
+                  {% set radio = states(p ~ 'rf_status') -%}
+                  {% set up = states(p ~ 'drifttid') -%}
+                  {% set unit = state_attr(p ~ 'drifttid', 'unit_of_measurement') or '' -%}
+                  {% set wd = states(p ~ 'rf_watchdog_aterstarter') -%}
+                  {% set last = states(p ~ 'tx_senaste_kommando') -%}
+                  {% if is_number(up) and unit == 's' -%}
+                    {% set t = up | int(0) -%}
+                    {% set uptime = (t // 86400) ~ ' d ' ~ ((t // 3600) % 24) ~ ' h ' ~ ((t // 60) % 60) ~ ' min' -%}
+                  {% elif is_number(up) -%}
+                    {% set uptime = up ~ ' ' ~ unit -%}
+                  {% else -%}
+                    {% set uptime = '–' -%}
+                  {% endif -%}
+                  | SX1278 | Värde |
+                  | :--- | ---: |
+                  | RF-status | {{ radio if radio not in ['unknown', 'unavailable'] else '–' }} |
+                  | Drifttid | {{ uptime }} |
+                  | Senaste TX | {{ last if last not in ['unknown', 'unavailable', ''] else '–' }} |
+                  | Watchdog-omstarter totalt | **{{ wd | int(0) if is_number(wd) else '–' }}** |
+              - type: markdown
+                content: |
+                  {% set p = 'sensor.example_sx1278_' %}
+                  {% set rx_id = p ~ 'rx_giltiga_ft007th_paket' %}
+                  {% set rx = states(rx_id) %}
+                  {% set givare = ['YOUR_SENSOR_ID_1', 'YOUR_SENSOR_ID_2', 'YOUR_SENSOR_ID_3', 'YOUR_SENSOR_ID_4'] %}
+                  {% set tx = [
+                    ['3-Lampa Källare', '3_lampa_kallare'],
+                    ['Kontors lampa', 'kontors_lampa'],
+                    ['Lampa Hallen', 'lampa_hallen'],
+                    ['Vardagsrum Lampa', 'vardagsrum_lampa'],
+                    ['Utelampa Framsida', 'utelampa_framsida'],
+                    ['Utelampa Mellan', 'utelampa_mellan'],
+                    ['Utelampa Sovrum', 'utelampa_sovrum'],
+                    ['Utelampa Vardagsrum', 'utelampa_vardagsrum'],
+                    ['Utomhus Uttag', 'utomhus_uttag'],
+                    ['Uttag 1', 'uttag_1'],
+                    ['Uttag 2', 'uttag_2'],
+                    ['Nexa 1', 'nexa_1'],
+                    ['Nexa 2', 'nexa_2'],
+                    ['433 MHz Telldus ny 3', '433_mhz_telldus_ny_3'],
+                    ['433 MHz Telldus ny 4', '433_mhz_telldus_ny_4'],
+                    ['433 MHz Telldus ny 6', '433_mhz_telldus_ny_6'],
+                  ] %}
+                  {% set rf = namespace(tx_total=0, tx_seen=0, rx_seen=0, tx_rows=[]) %}
+                  {% for g in givare if state_attr(p ~ 'rx_givare_' ~ g ~ '_senast_mottaget', 'friendly_name') is not none %}
+                    {% set rf.rx_seen = rf.rx_seen + 1 %}
+                  {% endfor %}
+                  {% for label, key in tx %}
+                    {% set eid = p ~ key ~ '_tx_slutforda' %}
+                    {% set v = states(eid) %}
+                    {% if is_number(v) %}
+                      {% set count = v | int %}
                       {% set rf.tx_total = rf.tx_total + count %}
                       {% set rf.tx_seen = rf.tx_seen + 1 %}
                       {% if count > 0 %}
-                        {% set label = name[:-(' TX slutförda' | length)] %}
-                        {% set rf.tx_rows = rf.tx_rows + [(label, count)] %}
+                        {% set n = state_attr(eid, 'friendly_name') or '' %}
+                        {% set label = n[:-(' TX slutförda' | length)] if n.endswith(' TX slutförda') else label %}
+                        {% set rf.tx_rows = rf.tx_rows + [(label, count, p ~ key ~ '_tx_senaste_tid')] %}
                       {% endif %}
                     {% endif %}
                   {% endfor %}
-                  {% if not dev %}
-                  **SX1278 hittades inte.** Kontrollera kontorslampans entitets-ID.
-                  {% elif rf.rx is none and not rf.tx_seen and not rf.rx_rows %}
+                  {% if not is_number(rx) and not rf.tx_seen and not rf.rx_seen %}
                   **Diagnostiken är inte tillgänglig.**
                   {% else %}
                   | Sedan omstart | Antal |
                   | :--- | ---: |
-                  | Giltiga FT007TH-paket | {{ rf.rx if rf.rx is not none else '–' }} |
+                  | Giltiga FT007TH-paket | {{ rx | int if is_number(rx) else '–' }} |
                   | Slutförda sändningar | {{ rf.tx_total if rf.tx_seen else '–' }} |
 
-                  {% if rf.rx_rows %}
+                  {% if rf.rx_seen %}
                   **Senast mottaget per givare**
 
                   | Givare | Tid sedan senaste paket |
                   | :--- | ---: |
-                  {% for number, age in rf.rx_rows | sort -%}
-                  | {{ number }} | {{ (age | int) ~ ' s' if is_number(age) else 'Väntar på värde' }} |
+                  {% for g in givare | sort -%}
+                  {% set gid = p ~ 'rx_givare_' ~ g ~ '_senast_mottaget' -%}
+                  {% set age = states(gid) -%}
+                  {% if state_attr(gid, 'friendly_name') is not none -%}
+                  | {{ g }} | {{ (age | int) ~ ' s' if is_number(age) else 'Väntar på värde' }} |
+                  {% endif -%}
                   {% endfor %}
                   {% endif %}
                   {% if rf.tx_rows %}
@@ -1890,12 +1547,9 @@ views:
 
                   | Enhet | Antal | Senaste sändtid |
                   | :--- | ---: | ---: |
-                  {% for label, count in rf.tx_rows | sort -%}
-                  {% set last = namespace(ms=none) -%}
-                  {% for entity in ids if state_attr(entity, 'friendly_name') == label ~ ' TX senaste tid' -%}
-                    {% set last.ms = states(entity) -%}
-                  {% endfor -%}
-                  | {{ label }} | {{ count }} | {{ (last.ms | int) ~ ' ms' if is_number(last.ms) else '–' }} |
+                  {% for label, count, tid in rf.tx_rows | sort -%}
+                  {% set ms = states(tid) -%}
+                  | {{ label }} | {{ count }} | {{ (ms | int) ~ ' ms' if is_number(ms) else '–' }} |
                   {% endfor %}
                   {% endif %}
                   {% endif %}

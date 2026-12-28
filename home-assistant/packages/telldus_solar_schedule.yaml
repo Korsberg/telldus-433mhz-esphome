@@ -225,7 +225,8 @@ script:
 automation:
 - id: cc1101_solschema_dashboardstyrt
   alias: Telldus · dashboardstyrt solschema
-  mode: single
+  mode: queued
+  max: 32
   triggers:
   - trigger: sun
     event: sunset

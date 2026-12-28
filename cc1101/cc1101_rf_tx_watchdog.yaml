@@ -1,0 +1,530 @@
+# CC1101 – TX-kö och watchdog, anpassad från sx1278/rf_tx_watchdog.yaml.
+# Ligger bredvid cc1101.yaml i esphome/.
+# Endast denna kö får starta RF-sändning.
+# Ingen återställning vid API-frånkoppling eller tyst RF-miljö.
+text_sensor:
+  - platform: template
+    name: "RF status"
+    id: rf_state
+    icon: mdi:radio-tower
+    update_interval: 30s
+    lambda: |-
+      if (id(rf_recovering)) return {"Fel - TX-timeout"};
+      if (id(radio_cc1101).is_failed() || id(rf_receiver).is_failed() || id(rf_transmitter).is_failed())
+        return {"Fel"};
+      if (id(tx_active)) return {"TX"};
+      return {"RX"};
+
+button:
+  - platform: restart
+    id: rf_restart_button
+    name: "Starta om"
+    entity_category: config
+
+globals:
+  - id: tx_started
+    type: uint32_t
+    initial_value: '0'
+  - id: tx_active
+    type: bool
+    initial_value: 'false'
+  - id: rf_recovering
+    type: bool
+    restore_value: false
+    initial_value: 'false'
+  - id: rf_recovery_armed
+    type: bool
+    restore_value: true
+    initial_value: 'true'
+  - id: rf_recovery_count
+    type: uint32_t
+    restore_value: true
+    initial_value: '0'
+
+sensor:
+  - platform: template
+    name: "RF watchdog återstarter"
+    id: rf_watchdog_restarts
+    entity_category: diagnostic
+    icon: mdi:restart-alert
+    state_class: total_increasing
+    accuracy_decimals: 0
+    update_interval: 15s
+    lambda: return id(rf_recovery_count);
+
+script:
+  - id: rf_tx_queue
+    mode: queued
+    max_runs: 64
+    parameters:
+      rf_command: int
+    then:
+      - if:
+          condition:
+            lambda: |-
+              return rf_command >= 1 && rf_command <= 32 &&
+                     !id(rf_recovering) && !id(tx_active) &&
+                     !id(radio_cc1101).is_failed() &&
+                     !id(rf_receiver).is_failed() &&
+                     !id(rf_transmitter).is_failed();
+          then:
+            - if:
+                condition:
+                  lambda: 'return rf_command == 1;'
+                then:
+                  - lambda: |-
+                      id(cc1101_diag_tx_label) = "Lampa Hallen PÅ";
+                      id(tx_started) = millis();
+                      id(tx_active) = true;
+                  - remote_transmitter.transmit_raw:
+                      code: [1, -1]  # PLACEHOLDER: replace with your captured pulses (positive = pulse, negative = gap, microseconds).
+
+                      repeat:
+                        times: 10
+                        wait_time: 10ms
+            - if:
+                condition:
+                  lambda: 'return rf_command == 2;'
+                then:
+                  - lambda: |-
+                      id(cc1101_diag_tx_label) = "Lampa Hallen AV";
+                      id(tx_started) = millis();
+                      id(tx_active) = true;
+                  - remote_transmitter.transmit_raw:
+                      code: [1, -1]  # PLACEHOLDER: replace with your captured pulses (positive = pulse, negative = gap, microseconds).
+                      repeat:
+                        times: 10
+                        wait_time: 10ms
+            - if:
+                condition:
+                  lambda: 'return rf_command == 3;'
+                then:
+                  - lambda: |-
+                      id(cc1101_diag_tx_label) = "Kontors lampa PÅ";
+                      id(tx_started) = millis();
+                      id(tx_active) = true;
+                  - remote_transmitter.transmit_raw:
+                      code: [1, -1]  # PLACEHOLDER: replace with your captured pulses (positive = pulse, negative = gap, microseconds).
+                      repeat:
+                        times: 8
+                        wait_time: 1us
+            - if:
+                condition:
+                  lambda: 'return rf_command == 4;'
+                then:
+                  - lambda: |-
+                      id(cc1101_diag_tx_label) = "Kontors lampa AV";
+                      id(tx_started) = millis();
+                      id(tx_active) = true;
+                  - remote_transmitter.transmit_raw:
+                      code: [1, -1]  # PLACEHOLDER: replace with your captured pulses (positive = pulse, negative = gap, microseconds).
+                      repeat:
+                        times: 8
+                        wait_time: 1us
+            - if:
+                condition:
+                  lambda: 'return rf_command == 5;'
+                then:
+                  - lambda: |-
+                      id(cc1101_diag_tx_label) = "Utelampa Framsida PÅ";
+                      id(tx_started) = millis();
+                      id(tx_active) = true;
+                  - remote_transmitter.transmit_raw:
+                      code: [1, -1]  # PLACEHOLDER: replace with your captured pulses (positive = pulse, negative = gap, microseconds).
+                      repeat:
+                        times: 8
+                        wait_time: 1us
+            - if:
+                condition:
+                  lambda: 'return rf_command == 6;'
+                then:
+                  - lambda: |-
+                      id(cc1101_diag_tx_label) = "Utelampa Framsida AV";
+                      id(tx_started) = millis();
+                      id(tx_active) = true;
+                  - remote_transmitter.transmit_raw:
+                      code: [1, -1]  # PLACEHOLDER: replace with your captured pulses (positive = pulse, negative = gap, microseconds).
+                      repeat:
+                        times: 8
+                        wait_time: 1us
+            - if:
+                condition:
+                  lambda: 'return rf_command == 7;'
+                then:
+                  - lambda: |-
+                      id(cc1101_diag_tx_label) = "Utelampa Sovrum PÅ";
+                      id(tx_started) = millis();
+                      id(tx_active) = true;
+                  - remote_transmitter.transmit_raw:
+                      code: [1, -1]  # PLACEHOLDER: replace with your captured pulses (positive = pulse, negative = gap, microseconds).
+                      repeat:
+                        times: 8
+                        wait_time: 1us
+            - if:
+                condition:
+                  lambda: 'return rf_command == 8;'
+                then:
+                  - lambda: |-
+                      id(cc1101_diag_tx_label) = "Utelampa Sovrum AV";
+                      id(tx_started) = millis();
+                      id(tx_active) = true;
+                  - remote_transmitter.transmit_raw:
+                      code: [1, -1]  # PLACEHOLDER: replace with your captured pulses (positive = pulse, negative = gap, microseconds).
+                      repeat:
+                        times: 8
+                        wait_time: 1us
+            - if:
+                condition:
+                  lambda: 'return rf_command == 9;'
+                then:
+                  - lambda: |-
+                      id(cc1101_diag_tx_label) = "Utelampa Vardagsrum PÅ";
+                      id(tx_started) = millis();
+                      id(tx_active) = true;
+                  - remote_transmitter.transmit_raw:
+                      code: [1, -1]  # PLACEHOLDER: replace with your captured pulses (positive = pulse, negative = gap, microseconds).
+                      repeat:
+                        times: 8
+                        wait_time: 1us
+            - if:
+                condition:
+                  lambda: 'return rf_command == 10;'
+                then:
+                  - lambda: |-
+                      id(cc1101_diag_tx_label) = "Utelampa Vardagsrum AV";
+                      id(tx_started) = millis();
+                      id(tx_active) = true;
+                  - remote_transmitter.transmit_raw:
+                      code: [1, -1]  # PLACEHOLDER: replace with your captured pulses (positive = pulse, negative = gap, microseconds).
+                      repeat:
+                        times: 8
+                        wait_time: 1us
+            - if:
+                condition:
+                  lambda: 'return rf_command == 11;'
+                then:
+                  - lambda: |-
+                      id(cc1101_diag_tx_label) = "Utelampa Mellan PÅ";
+                      id(tx_started) = millis();
+                      id(tx_active) = true;
+                  - remote_transmitter.transmit_raw:
+                      code: [1, -1]  # PLACEHOLDER: replace with your captured pulses (positive = pulse, negative = gap, microseconds).
+                      repeat:
+                        times: 8
+                        wait_time: 1us
+            - if:
+                condition:
+                  lambda: 'return rf_command == 12;'
+                then:
+                  - lambda: |-
+                      id(cc1101_diag_tx_label) = "Utelampa Mellan AV";
+                      id(tx_started) = millis();
+                      id(tx_active) = true;
+                  - remote_transmitter.transmit_raw:
+                      code: [1, -1]  # PLACEHOLDER: replace with your captured pulses (positive = pulse, negative = gap, microseconds).
+                      repeat:
+                        times: 8
+                        wait_time: 1us
+            - if:
+                condition:
+                  lambda: 'return rf_command == 13;'
+                then:
+                  - lambda: |-
+                      id(cc1101_diag_tx_label) = "Vardagsrum Lampa PÅ";
+                      id(tx_started) = millis();
+                      id(tx_active) = true;
+                  - remote_transmitter.transmit_raw:
+                      code: [1, -1]  # PLACEHOLDER: replace with your captured pulses (positive = pulse, negative = gap, microseconds).
+                      repeat:
+                        times: 10
+                        wait_time: 10ms
+            - if:
+                condition:
+                  lambda: 'return rf_command == 14;'
+                then:
+                  - lambda: |-
+                      id(cc1101_diag_tx_label) = "Vardagsrum Lampa AV";
+                      id(tx_started) = millis();
+                      id(tx_active) = true;
+                  - remote_transmitter.transmit_raw:
+                      code: [1, -1]  # PLACEHOLDER: replace with your captured pulses (positive = pulse, negative = gap, microseconds).
+                      repeat:
+                        times: 10
+                        wait_time: 10ms
+            - if:
+                condition:
+                  lambda: 'return rf_command == 15;'
+                then:
+                  - lambda: |-
+                      id(cc1101_diag_tx_label) = "Nexa 1 PÅ";
+                      id(tx_started) = millis();
+                      id(tx_active) = true;
+                  - remote_transmitter.transmit_raw:
+                      code: [1, -1]  # PLACEHOLDER: replace with your captured pulses (positive = pulse, negative = gap, microseconds).
+                      repeat:
+                        times: 10
+                        wait_time: 1us
+            - if:
+                condition:
+                  lambda: 'return rf_command == 16;'
+                then:
+                  - lambda: |-
+                      id(cc1101_diag_tx_label) = "Nexa 1 AV";
+                      id(tx_started) = millis();
+                      id(tx_active) = true;
+                  - remote_transmitter.transmit_raw:
+                      code: [1, -1]  # PLACEHOLDER: replace with your captured pulses (positive = pulse, negative = gap, microseconds).
+                      repeat:
+                        times: 10
+                        wait_time: 1us
+            - if:
+                condition:
+                  lambda: 'return rf_command == 17;'
+                then:
+                  - lambda: |-
+                      id(cc1101_diag_tx_label) = "Uttag 1 PÅ";
+                      id(tx_started) = millis();
+                      id(tx_active) = true;
+                  - remote_transmitter.transmit_raw:
+                      code: [1, -1]  # PLACEHOLDER: replace with your captured pulses (positive = pulse, negative = gap, microseconds).
+                      repeat:
+                        times: 10
+                        wait_time: 10ms
+            - if:
+                condition:
+                  lambda: 'return rf_command == 18;'
+                then:
+                  - lambda: |-
+                      id(cc1101_diag_tx_label) = "Uttag 1 AV";
+                      id(tx_started) = millis();
+                      id(tx_active) = true;
+                  - remote_transmitter.transmit_raw:
+                      code: [1, -1]  # PLACEHOLDER: replace with your captured pulses (positive = pulse, negative = gap, microseconds).
+                      repeat:
+                        times: 10
+                        wait_time: 10ms
+            - if:
+                condition:
+                  lambda: 'return rf_command == 19;'
+                then:
+                  - lambda: |-
+                      id(cc1101_diag_tx_label) = "433 MHz Telldus ny 3 PÅ";
+                      id(tx_started) = millis();
+                      id(tx_active) = true;
+                  - remote_transmitter.transmit_raw:
+                      code: [1, -1]  # PLACEHOLDER: replace with your captured pulses (positive = pulse, negative = gap, microseconds).
+                      repeat:
+                        times: 10
+                        wait_time: 10ms
+            - if:
+                condition:
+                  lambda: 'return rf_command == 20;'
+                then:
+                  - lambda: |-
+                      id(cc1101_diag_tx_label) = "433 MHz Telldus ny 3 AV";
+                      id(tx_started) = millis();
+                      id(tx_active) = true;
+                  - remote_transmitter.transmit_raw:
+                      code: [1, -1]  # PLACEHOLDER: replace with your captured pulses (positive = pulse, negative = gap, microseconds).
+                      repeat:
+                        times: 10
+                        wait_time: 10ms
+            - if:
+                condition:
+                  lambda: 'return rf_command == 21;'
+                then:
+                  - lambda: |-
+                      id(cc1101_diag_tx_label) = "433 MHz Telldus ny 4 PÅ";
+                      id(tx_started) = millis();
+                      id(tx_active) = true;
+                  - remote_transmitter.transmit_raw:
+                      code: [1, -1]  # PLACEHOLDER: replace with your captured pulses (positive = pulse, negative = gap, microseconds).
+                      repeat:
+                        times: 10
+                        wait_time: 10ms
+            - if:
+                condition:
+                  lambda: 'return rf_command == 22;'
+                then:
+                  - lambda: |-
+                      id(cc1101_diag_tx_label) = "433 MHz Telldus ny 4 AV";
+                      id(tx_started) = millis();
+                      id(tx_active) = true;
+                  - remote_transmitter.transmit_raw:
+                      code: [1, -1]  # PLACEHOLDER: replace with your captured pulses (positive = pulse, negative = gap, microseconds).
+                      repeat:
+                        times: 10
+                        wait_time: 10ms
+            - if:
+                condition:
+                  lambda: 'return rf_command == 23;'
+                then:
+                  - lambda: |-
+                      id(cc1101_diag_tx_label) = "3-Lampa Källare PÅ";
+                      id(tx_started) = millis();
+                      id(tx_active) = true;
+                  - remote_transmitter.transmit_raw:
+                      code: [1, -1]  # PLACEHOLDER: replace with your captured pulses (positive = pulse, negative = gap, microseconds).
+                      repeat:
+                        times: 10
+                        wait_time: 10ms
+            - if:
+                condition:
+                  lambda: 'return rf_command == 24;'
+                then:
+                  - lambda: |-
+                      id(cc1101_diag_tx_label) = "3-Lampa Källare AV";
+                      id(tx_started) = millis();
+                      id(tx_active) = true;
+                  - remote_transmitter.transmit_raw:
+                      code: [1, -1]  # PLACEHOLDER: replace with your captured pulses (positive = pulse, negative = gap, microseconds).
+                      repeat:
+                        times: 10
+                        wait_time: 10ms
+            - if:
+                condition:
+                  lambda: 'return rf_command == 25;'
+                then:
+                  - lambda: |-
+                      id(cc1101_diag_tx_label) = "433 MHz Telldus ny 6 PÅ";
+                      id(tx_started) = millis();
+                      id(tx_active) = true;
+                  - remote_transmitter.transmit_raw:
+                      code: [1, -1]  # PLACEHOLDER: replace with your captured pulses (positive = pulse, negative = gap, microseconds).
+                      repeat:
+                        times: 10
+                        wait_time: 10ms
+            - if:
+                condition:
+                  lambda: 'return rf_command == 26;'
+                then:
+                  - lambda: |-
+                      id(cc1101_diag_tx_label) = "433 MHz Telldus ny 6 AV";
+                      id(tx_started) = millis();
+                      id(tx_active) = true;
+                  - remote_transmitter.transmit_raw:
+                      code: [1, -1]  # PLACEHOLDER: replace with your captured pulses (positive = pulse, negative = gap, microseconds).
+                      repeat:
+                        times: 10
+                        wait_time: 10ms
+            - if:
+                condition:
+                  lambda: 'return rf_command == 27;'
+                then:
+                  - lambda: |-
+                      id(cc1101_diag_tx_label) = "Nexa 2 PÅ";
+                      id(tx_started) = millis();
+                      id(tx_active) = true;
+                  - remote_transmitter.transmit_raw:
+                      code: [1, -1]  # PLACEHOLDER: replace with your captured pulses (positive = pulse, negative = gap, microseconds).
+                      repeat:
+                        times: 10
+                        wait_time: 1us
+            - if:
+                condition:
+                  lambda: 'return rf_command == 28;'
+                then:
+                  - lambda: |-
+                      id(cc1101_diag_tx_label) = "Nexa 2 AV";
+                      id(tx_started) = millis();
+                      id(tx_active) = true;
+                  - remote_transmitter.transmit_raw:
+                      code: [1, -1]  # PLACEHOLDER: replace with your captured pulses (positive = pulse, negative = gap, microseconds).
+                      repeat:
+                        times: 10
+                        wait_time: 1us
+            - if:
+                condition:
+                  lambda: 'return rf_command == 29;'
+                then:
+                  - lambda: |-
+                      id(cc1101_diag_tx_label) = "Uttag 2 PÅ";
+                      id(tx_started) = millis();
+                      id(tx_active) = true;
+                  - remote_transmitter.transmit_raw:
+                      code: [1, -1]  # PLACEHOLDER: replace with your captured pulses (positive = pulse, negative = gap, microseconds).
+                      repeat:
+                        times: 10
+                        wait_time: 10ms
+            - if:
+                condition:
+                  lambda: 'return rf_command == 30;'
+                then:
+                  - lambda: |-
+                      id(cc1101_diag_tx_label) = "Uttag 2 AV";
+                      id(tx_started) = millis();
+                      id(tx_active) = true;
+                  - remote_transmitter.transmit_raw:
+                      code: [1, -1]  # PLACEHOLDER: replace with your captured pulses (positive = pulse, negative = gap, microseconds).
+                      repeat:
+                        times: 10
+                        wait_time: 10ms
+            - if:
+                condition:
+                  lambda: 'return rf_command == 31;'
+                then:
+                  - lambda: |-
+                      id(cc1101_diag_tx_label) = "Utomhus Uttag PÅ";
+                      id(tx_started) = millis();
+                      id(tx_active) = true;
+                  - remote_transmitter.transmit_raw:
+                      code: [1, -1]  # PLACEHOLDER: replace with your captured pulses (positive = pulse, negative = gap, microseconds).
+                      repeat:
+                        times: 10
+                        wait_time: 10ms
+            - if:
+                condition:
+                  lambda: 'return rf_command == 32;'
+                then:
+                  - lambda: |-
+                      id(cc1101_diag_tx_label) = "Utomhus Uttag AV";
+                      id(tx_started) = millis();
+                      id(tx_active) = true;
+                  - remote_transmitter.transmit_raw:
+                      code: [1, -1]  # PLACEHOLDER: replace with your captured pulses (positive = pulse, negative = gap, microseconds).
+                      repeat:
+                        times: 10
+                        wait_time: 10ms
+            # Normal TX håller kön upptagen tills on_complete har återställt RX.
+            # Längsta originalkod är cirka 0,88 s; 3 s ger god marginal.
+            - wait_until:
+                condition:
+                  lambda: 'return !id(tx_active);'
+                timeout: 3s
+            # En timeout betyder INTE att radion är ledig.
+            - if:
+                condition:
+                  lambda: 'return id(tx_active);'
+                then:
+                  - lambda: |-
+                      id(rf_recovering) = true;
+                      ESP_LOGE("cc1101_watchdog", "TX-timeout: %s efter %lu ms",
+                               id(cc1101_diag_tx_label).c_str(),
+                               (unsigned long) (millis() - id(tx_started)));
+                      id(rf_state).update();
+                  # RMT kan fortfarande äga GPIO5 (GDO0). Sätt radion i idle,
+                  # men släpp inte låset och starta inte ny TX eller RX.
+                  - cc1101.set_idle: radio_cc1101
+                  - if:
+                      condition:
+                        lambda: 'return id(rf_recovery_armed);'
+                      then:
+                        - lambda: |-
+                            id(rf_recovery_armed) = false;
+                            ++id(rf_recovery_count);
+                            id(rf_watchdog_restarts).publish_state(id(rf_recovery_count));
+                            ESP_LOGW("cc1101_watchdog", "Kontrollerad återstart för RF-återhämtning");
+                        - delay: 500ms
+                        - button.press: rf_restart_button
+                      else:
+                        # Undvik en omstartsloop: kräver minst en slutförd
+                        # TX sedan föregående watchdog-omstart för ny återstart.
+                        - logger.log:
+                            level: ERROR
+                            tag: cc1101_watchdog
+                            format: "Upprepad TX-timeout utan slutförd TX; RF låst, manuell omstart krävs"
+          else:
+            - logger.log:
+                level: WARN
+                tag: cc1101_watchdog
+                format: "RF-kommando avvisat: upptagen radio, komponentfel eller watchdog-lås"

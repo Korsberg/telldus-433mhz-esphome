@@ -112,7 +112,7 @@ The DevKit V1 is wide enough to cover most holes on a standard breadboard. Make 
 2. switches the SX1278 to TX and sends the pulses,
 3. returns to standby, releases DIO2, and switches back to RX.
 
-Each switch waits until the radio is free before it transmits (`wait_until` on `tx_active`), so a scene or automation that switches several devices sends the commands one after another instead of on top of each other. `restore_mode: DISABLED` keeps the node from transmitting anything at boot.
+Each switch puts its command in a TX queue (`rf_tx_queue`, queued mode), so a scene or automation that switches several devices sends the commands one after another instead of on top of each other. A watchdog detects a transmission that does not finish and restarts the node in a controlled way. `restore_mode: DISABLED` keeps the node from transmitting anything at boot.
 
 ### Status entities
 
@@ -135,7 +135,7 @@ Both configurations expose diagnostics for valid FT007TH packets and completed s
 
 ## Installation
 
-1. For CC1101, copy [cc1101.yaml](cc1101.yaml) and [cc1101-ft007th-4-givare.yaml](cc1101-ft007th-4-givare.yaml). For SX1278, copy [sx1278.yaml](sx1278.yaml) and [sx1278-4-givare-sx-diagnostik.yaml](sx1278-4-givare-sx-diagnostik.yaml). Place [rf_diagnostik.yaml](rf_diagnostik.yaml) in the same ESPHome configuration directory. Both main files already include their sensor package and the shared diagnostics package.
+1. Copy the files with the same folder layout as in this repository. For SX1278, copy [sx1278.yaml](sx1278.yaml) and the `sx1278/` folder ([sx1278/sx1278-4-givare-sx-diagnostik.yaml](sx1278/sx1278-4-givare-sx-diagnostik.yaml), [sx1278/rf_diagnostik.yaml](sx1278/rf_diagnostik.yaml), [sx1278/rf_tx_watchdog.yaml](sx1278/rf_tx_watchdog.yaml)). For CC1101, copy [cc1101.yaml](cc1101.yaml) and the `cc1101/` folder ([cc1101/cc1101-ft007th-4-givare.yaml](cc1101/cc1101-ft007th-4-givare.yaml), [cc1101/cc1101_rf_tx_watchdog.yaml](cc1101/cc1101_rf_tx_watchdog.yaml)). CC1101 also includes the shared [sx1278/rf_diagnostik.yaml](sx1278/rf_diagnostik.yaml), so copy the `sx1278/` folder as well. In Home Assistant the layout is `esphome/sx1278.yaml` + `esphome/sx1278/` and `esphome/cc1101.yaml` + `esphome/cc1101/`. Both main files already include their packages.
 2. Fill in the values below in your local `secrets.yaml`. Reuse any existing Wi-Fi entries. Generate your own API key with `openssl rand -base64 32`.
 3. Install the configuration in ESPHome Device Builder. The first install needs USB. Open **Logs** for the node.
 
@@ -182,7 +182,7 @@ switch:
 
 The repeat settings are examples. Adjust them to match how your transmitter repeats its commands. Keep your raw codes, network credentials, and capture logs local.
 
-Start with the commented switch examples in [cc1101.yaml](cc1101.yaml) or [sx1278.yaml](sx1278.yaml). Enable the top-level `switch:` key and the examples you want to use after adding your own pulses. For per-switch TX statistics, keep the same device name in the command label and in the `devices` list in the diagnostics package, at the index for the corresponding sensors. Keep the `PÅ` and `AV` suffixes on the two command labels.
+The switches in [cc1101.yaml](cc1101.yaml) and [sx1278.yaml](sx1278.yaml) send their commands to the TX queue. The raw pulses for each command are in [sx1278/rf_tx_watchdog.yaml](sx1278/rf_tx_watchdog.yaml) and [cc1101/cc1101_rf_tx_watchdog.yaml](cc1101/cc1101_rf_tx_watchdog.yaml), where every `code:` is a placeholder (`[1, -1]`). Replace each placeholder with your own captured pulses before you use the switches. For per-switch TX statistics, keep the same device name in the command label and in the `devices` list in the diagnostics package, at the index for the corresponding sensors. Keep the `PÅ` and `AV` suffixes on the two command labels.
 
 Raw codes describe the radio signal itself, as pulse and gap durations in microseconds. They do not depend on the radio chip, so codes captured with a CC1101 work unchanged on an SX1278 and the other way around.
 
@@ -199,12 +199,12 @@ Most generic 433 MHz devices in Europe are limited to 10 mW (about +10 dBm) effe
 
 ## Temperature and humidity with Telldus FT007TH
 
-The [FT007TH package](cc1101-ft007th-4-givare.yaml) supports up to four Telldus FT007TH sensors (item 313160) on 433.92 MHz. Each slot exposes a temperature and a humidity sensor in Home Assistant. The package uses the existing `remote_receiver:` and checks each packet's CRC.
+The [FT007TH package](cc1101/cc1101-ft007th-4-givare.yaml) supports up to four Telldus FT007TH sensors (item 313160) on 433.92 MHz. Each slot exposes a temperature and a humidity sensor in Home Assistant. The package uses the existing `remote_receiver:` and checks each packet's CRC.
 
 | Hardware | Package |
 | --- | --- |
-| Option A: CC1101 | [cc1101-ft007th-4-givare.yaml](cc1101-ft007th-4-givare.yaml), included by default |
-| Option B: SX1278 | [sx1278-4-givare-sx-diagnostik.yaml](sx1278-4-givare-sx-diagnostik.yaml), included by default |
+| Option A: CC1101 | [cc1101/cc1101-ft007th-4-givare.yaml](cc1101/cc1101-ft007th-4-givare.yaml), included by default |
+| Option B: SX1278 | [sx1278/sx1278-4-givare-sx-diagnostik.yaml](sx1278/sx1278-4-givare-sx-diagnostik.yaml), included by default |
 
 Both main configurations already include the corresponding sensor package. Keep `on_raw:` in that package. After installing, check the `telldus_ft007th` log tag to identify each sensor by its ID and measured values.
 
@@ -218,10 +218,12 @@ Use the temperature offset for the same slot if you need to adjust its reading. 
 | File | Purpose |
 | --- | --- |
 | [cc1101.yaml](cc1101.yaml) | ESPHome configuration for the ESP32-S3 and CC1101 |
+| [sx1278/rf_tx_watchdog.yaml](sx1278/rf_tx_watchdog.yaml) | TX queue and watchdog for SX1278, with placeholder pulses |
+| [cc1101/cc1101_rf_tx_watchdog.yaml](cc1101/cc1101_rf_tx_watchdog.yaml) | TX queue and watchdog for CC1101, with placeholder pulses |
 | [sx1278.yaml](sx1278.yaml) | ESPHome configuration for the ESP32 and SX1278 (Ra-02) |
-| [cc1101-ft007th-4-givare.yaml](cc1101-ft007th-4-givare.yaml) | FT007TH decoder included by the CC1101 configuration |
-| [sx1278-4-givare-sx-diagnostik.yaml](sx1278-4-givare-sx-diagnostik.yaml) | FT007TH decoder included by the SX1278 configuration |
-| [rf_diagnostik.yaml](rf_diagnostik.yaml) | Valid FT007TH packet count, time since last reception per sensor, and per-switch TX diagnostics |
+| [cc1101/cc1101-ft007th-4-givare.yaml](cc1101/cc1101-ft007th-4-givare.yaml) | FT007TH decoder included by the CC1101 configuration |
+| [sx1278/sx1278-4-givare-sx-diagnostik.yaml](sx1278/sx1278-4-givare-sx-diagnostik.yaml) | FT007TH decoder included by the SX1278 configuration |
+| [sx1278/rf_diagnostik.yaml](sx1278/rf_diagnostik.yaml) | Valid FT007TH packet count, time since last reception per sensor, and per-switch TX diagnostics |
 | [home-assistant/dashboards/telldus-433mhz.yaml](home-assistant/dashboards/telldus-433mhz.yaml) | CC1101 Sections dashboard with RF diagnostics and the solar schedule editor |
 | [home-assistant/packages/telldus_solar_schedule.yaml](home-assistant/packages/telldus_solar_schedule.yaml) | Home Assistant solar-schedule package for CC1101 |
 | [home-assistant/dashboards/telldus-433mhz-sx1278.yaml](home-assistant/dashboards/telldus-433mhz-sx1278.yaml) | SX1278 dashboard with switch controls, climate readings, and RF diagnostics |
@@ -273,3 +275,12 @@ Choose a schedule mode for each device and edit its on and off times when using 
 - [SX127x in ESPHome](https://esphome.io/components/sx127x/)
 - [Remote Receiver in ESPHome](https://esphome.io/components/remote_receiver/)
 - [Remote Transmitter in ESPHome](https://esphome.io/components/remote_transmitter/)
+
+## Ändringar 2026-12-28
+
+- **TX-kö och watchdog:** SX1278 skickar alla brytarkommandon via en kö (`rf_tx_queue`) i [sx1278/rf_tx_watchdog.yaml](sx1278/rf_tx_watchdog.yaml). En watchdog upptäcker sändningar som inte blir klara och startar om noden kontrollerat.
+- **API- och OTA-kryptering:** API:t använder krypteringsnyckel från `secrets.yaml`. OTA använder `encryption: {}` och återanvänder API-nyckeln. Loggnivån är INFO.
+- **CC1101 som reserv:** CC1101 har samma lösning med TX-kö och watchdog i [cc1101/cc1101_rf_tx_watchdog.yaml](cc1101/cc1101_rf_tx_watchdog.yaml), samt API- och OTA-kryptering. Solschemat för CC1101 använder `mode: queued`.
+- **Mappstruktur:** `esphome/sx1278.yaml` + `esphome/sx1278/` och `esphome/cc1101.yaml` + `esphome/cc1101/`. CC1101 använder den gemensamma `sx1278/rf_diagnostik.yaml`.
+- **SX1278-dashboard:** ny undertext, omstartsknapp som badge på Översikt och uppdaterad RF-diagnostik på RF LAB.
+- Alla sändkoder, Nexa-id och givare-id är platshållare.
